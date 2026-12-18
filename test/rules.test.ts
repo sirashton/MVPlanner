@@ -173,3 +173,8 @@ test('briefings stay under the hook context limit however many rules there are',
     assert.equal(clip('One. Two three four five six.', 12), 'One. Two…');
     assert.equal(clip('A whole first sentence here. And more words after it.', 40), 'A whole first sentence here. …');
 });
+
+test('the built-in rule says a rule binds whoever writes it first', () => {
+    assert.match(META_RULE.text, /binds whoever writes it or passes it on first/);
+    assert.match(META_RULE.text, /check your own last messages/);
+});

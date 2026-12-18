@@ -1,7 +1,7 @@
 {
   "$schema": "https://raw.githubusercontent.com/sirashton/mvplanner/main/plan.schema.json",
   "version": 2,
-  "revision": 251,
+  "revision": 252,
   "nextId": 107,
   "root": {
     "id": "T-1",
@@ -2332,7 +2332,7 @@
           {
             "id": "T-106",
             "name": "Standing rules the human sets bind every agent",
-            "status": "In Progress",
+            "status": "Complete",
             "mscw": "Must",
             "description": "Rules stored on the plan branch, recorded the moment the human states them, injected into every session and subagent briefing as requirements, shown on claim, flagged on PRs that touch their areas, plus a built-in meta-rule to record any rule the human states. Requested by Alex 2026-12-18.",
             "serves": "Shared context: what the human told one agent must reach every agent that works on the plan, as a requirement",
@@ -2394,14 +2394,13 @@
                 "at": "2026-12-18T10:42:30.160Z",
                 "agent": "thread-rules",
                 "text": "checked \"Rules are kept on the plan branch with text, scope, the human's words, who added it, date and status\"; checked \"CLI and MCP tools add, list and retire rules; recording one the human stated needs no separate acceptance step\"; checked \"Session and subagent briefings list every active rule as a requirement, plus the built-in meta-rule\"; checked \"Spawning a subagent reminds the agent to pass on the rules; claiming a task shows its rules\"; checked \"A user message that sounds like a standing rule prompts the agent to record it\"; checked \"check-pr lists rules whose paths the PR touches\"; checked \"README and CLAUDE.md document rules\"; checked \"A session that starts in a folder holding several repos (as cloud project sessions do) is briefed, rules included, for each planned repo\"; linked https://github.com/sirashton/MVPlanner/pull/34; linked https://github.com/sirashton/MVPlanner/pull/35; PRs #34 and #35 merged. epl-projected-table plan loaded with 37 rules from its RULES.md. Hooks of the installed plugin checked directly; waiting on a real fresh cloud session to confirm before Complete."
+              },
+              {
+                "at": "2026-12-18T10:42:59.900Z",
+                "agent": "thread-rules",
+                "text": "status In Progress -> Complete; Done. PRs #34 (rules store, tools, briefings, subagent and prompt hooks, check-pr, R-0, docs) and #35 (briefings fit Claude Code's 10k hook-context limit by shortening rules, with a pointer to rule_list). Verified: a brand-new cloud thread in the FPL project got the briefing with R-1..R-37 and refused copy work under R-17 (Fable rule). Gotchas: cloud sessions start in /home/user, outside any repo, so the SessionStart hook now briefs each child repo; the MCP server still uses CLAUDE_PROJECT_DIR, so rule_add from /home/user needs the CLI run inside the repo."
               }
             ],
-            "claimedBy": {
-              "agent": "thread-rules",
-              "at": "2026-12-18T10:32:58.265Z",
-              "branch": "claude/project-thread-h3nm3i",
-              "session": "6ac8ceae-5d1b-54e5-b122-90494aee63df"
-            },
             "links": [
               "https://github.com/sirashton/MVPlanner/pull/34",
               "https://github.com/sirashton/MVPlanner/pull/35"

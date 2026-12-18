@@ -1,7 +1,7 @@
 {
   "$schema": "https://raw.githubusercontent.com/sirashton/mvplanner/main/plan.schema.json",
   "version": 2,
-  "revision": 261,
+  "revision": 262,
   "nextId": 109,
   "root": {
     "id": "T-1",
@@ -835,22 +835,22 @@
           {
             "id": "T-108",
             "name": "A message that says fixed or done must say what was checked",
-            "status": "In Progress",
+            "status": "Complete",
             "mscw": "Should",
             "description": "Rules that are only words were broken by the session that wrote them (project chat, 18 Dec). Gate the message itself, and make the built-in rule say rules bind their author.",
             "serves": "Alex can trust 'fixed' and 'done' from any agent: the claim reaches him only with what was checked on the real thing, or plainly marked not checked. Today a rule saying this was written and broken within the hour, so it needs a gate, not more words",
             "acceptance": [
               {
                 "text": "PreToolUse on tools that message a person (names matching post_message by default; the pattern can be set) refuses a message that claims an outcome (fixed, done, sorted, working, live, stopped, checked, verified and the like) unless it has a 'Checked:' line saying what was looked at, or says 'Not checked'; warn mode warns instead",
-                "done": false
+                "done": true
               },
               {
                 "text": "Built-in rule R-0 says a rule binds the agent that writes or relays it first, and that agent checks its own last messages against it",
-                "done": false
+                "done": true
               },
               {
                 "text": "Tests for the gate and README updated",
-                "done": false
+                "done": true
               }
             ],
             "log": [
@@ -887,14 +887,16 @@
                 "at": "2026-12-18T23:53:44.331Z",
                 "agent": "claude-409c88d1",
                 "text": "Claimed on claude/project-thread-a24q50"
+              },
+              {
+                "at": "2026-12-18T23:58:19.818Z",
+                "agent": "claude-409c88d1",
+                "text": "status In Progress -> Complete; checked \"PreToolUse on tools that message a person (names matching post_message by default; the pattern can be set) refuses a message that claims an outcome (fixed, done, sorted, working, live, stopped, checked, verified and the like) unless it has a 'Checked:' line saying what was looked at, or says 'Not checked'; warn mode warns instead\"; checked \"Built-in rule R-0 says a rule binds the agent that writes or relays it first, and that agent checks its own last messages against it\"; checked \"Tests for the gate and README updated\"; linked https://github.com/sirashton/MVPlanner/pull/36; PR 36 merged by sirashton (GitHub API). Gate built and tested (61 tests). Not yet proven in a live session: needs a fresh thread with the updated plugin to try a real post_message. Beyond criteria: nothing."
               }
             ],
-            "claimedBy": {
-              "agent": "claude-409c88d1",
-              "at": "2026-12-18T23:53:44.331Z",
-              "branch": "claude/project-thread-a24q50",
-              "session": "409c88d1-b6a2-5b5b-98d3-6a4376f9d2e6"
-            }
+            "links": [
+              "https://github.com/sirashton/MVPlanner/pull/36"
+            ]
           }
         ]
       },

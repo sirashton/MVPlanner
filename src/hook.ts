@@ -3,6 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { checkMarkers, findMarkers, walk } from './core/index.ts';
 import type { Plan } from './core/index.ts';
+import { evidenceReminder, messageText, messageToolPattern, unbackedClaim } from './core/evidence.ts';
 import { META_RULE, activeRules, soundsLikeRule } from './core/rules.ts';
 import { briefing, claimedBy, multiBriefing, subagentReminder } from './format.ts';
 import type { RepoPlan } from './format.ts';
@@ -36,6 +37,7 @@ export interface HookContext {
     // This session's agent id, from agentId and the session's owner record.
     agent: string;
     config?: StoreConfig;
+    env?: NodeJS.ProcessEnv;
 }
 
 type HookOutput = Record<string, unknown> | undefined;
@@ -187,7 +189,45 @@ async function subagentStart(ctx: HookContext): Promise<HookOutput> {
     return { hookSpecificOutput: { hookEventName: 'SubagentStart', additionalContext: briefing(plan, ctx.agent, ctx.store.describe()) } };
 }
 
+// Is this folder, or a repo one level below it, planned in MVPlanner?
+async function plannedHere(ctx: HookContext): Promise<boolean> {
+    if (await readPlan(ctx)) {
+        return true;
+    }
+    const cwd = ctx.input.cwd ?? process.cwd();
+    if (await repoTopLevel(cwd)) {
+        return false;
+    }
+    for (const repo of await childRepos(cwd)) {
+        const found = await openStore(repo, ctx.config).then(store => store.read({ localOnly: true })).then(() => true, () => false);
+        if (found) {
+            return true;
+        }
+    }
+    return false;
+}
+
+// A message that tells a person something is fixed or done must say what was checked.
+async function messageGate(ctx: HookContext): Promise<HookOutput> {
+    const word = unbackedClaim(messageText(ctx.input.tool_input));
+    if (!word || !await plannedHere(ctx)) {
+        return undefined;
+    }
+    const reason = evidenceReminder(word);
+    if (ctx.strictness === 'enforce') {
+        return { hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: reason } };
+    }
+    return { hookSpecificOutput: { hookEventName: 'PreToolUse', additionalContext: reason } };
+}
+
 async function preToolUse(ctx: HookContext): Promise<HookOutput> {
+    const tool = ctx.input.tool_name ?? '';
+    if (messageToolPattern(ctx.env ?? process.env).test(tool)) {
+        return messageGate(ctx);
+    }
+    if (tool.startsWith('mcp__')) {
+        return undefined;
+    }
     if (ctx.input.tool_name === 'Agent' || ctx.input.tool_name === 'Task') {
         const plan = await readPlan(ctx);
         const reminder = plan && subagentReminder(plan);
@@ -288,12 +328,16 @@ export async function runHook(event: string, input: HookInput, env: NodeJS.Proce
     if (!handler || strictness === 'off') {
         return undefined;
     }
+    // Every MCP tool call comes through here so that message tools can be gated: leave the rest at once.
+    if (event === 'PreToolUse' && input.tool_name?.startsWith('mcp__') && !messageToolPattern(env).test(input.tool_name)) {
+        return undefined;
+    }
     const cwd = input.cwd ?? process.cwd();
     const stateDir = path.join(env.CLAUDE_PLUGIN_DATA ?? path.join(os.tmpdir(), 'mvplanner'), 'sessions');
     const pid = Number(env.CLAUDE_PID) || undefined;
     const agent = await resolveAgentId(input, stateDir, pid).catch(() => agentId(input));
     const config = configFromEnv(env);
-    return handler({ input, strictness, store: await openStore(cwd, config), stateDir, agent, config });
+    return handler({ input, strictness, store: await openStore(cwd, config), stateDir, agent, config, env });
 }
 
 async function readStdin(): Promise<string> {

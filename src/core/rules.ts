@@ -12,6 +12,7 @@ export const META_RULE: Rule = {
     text: 'When a human states a standing rule (a way of working, a setup or tooling choice, or a general principle for how work is done), '
         + 'record it straight away with rule_add (or "mvplan rule add"): quote their words, say who and what it binds, and why it is general. '
         + 'Then tell any agents already running, and check work in progress against it. '
+        + 'A rule binds whoever writes it or passes it on first: name yourself in who it binds, and check your own last messages to the human against it in the same turn. '
         + 'Feedback on one piece of work ("make this background blue") is not a rule: apply it there and keep it local, unless the human says it should apply generally or the same feedback keeps coming back. '
         + 'When you cannot tell, ask the human whether it should be a rule. '
         + 'Rules are requirements, not background: never keep one only in your notes or memory. If you cannot follow a rule, stop that part and tell the human.',

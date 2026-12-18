@@ -4,6 +4,7 @@
 
 - Standing rules: ways of working the humans set are kept beside the plan (`rule_add`, `rule_list`, `rule_retire`, `mvplan rules`, `mvplan rule add|retire`), given to every session and subagent as requirements, passed on when a subagent starts, listed on claim, and listed by `check-pr` for the files a PR changes. Built-in rule R-0 has agents record any rule a human states, and keeps one-off feedback out.
 - A session that starts in a folder holding several repos is briefed for each one that has a plan.
+- A message to a person that says something is fixed, done or working is refused unless it says what was checked (a `Checked:` line) or that it wasn't. `warn` mode reminds instead; `MVPLANNER_MESSAGE_TOOLS` sets which tools count as messages. R-0 now says a rule binds whoever writes it first.
 - Briefings and subagent reminders stay under Claude Code's 10,000-character hook limit: long rules are shortened, with a pointer to `rule_list` for the full text.
 
 ## 0.2.0

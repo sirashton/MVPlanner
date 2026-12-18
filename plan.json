@@ -1,7 +1,7 @@
 {
   "$schema": "https://raw.githubusercontent.com/sirashton/mvplanner/main/plan.schema.json",
   "version": 2,
-  "revision": 247,
+  "revision": 248,
   "nextId": 107,
   "root": {
     "id": "T-1",
@@ -2334,7 +2334,6 @@
             "name": "Standing rules the human sets bind every agent",
             "status": "Not Started",
             "mscw": "Must",
-            "proposed": true,
             "description": "Rules stored on the plan branch, recorded the moment the human states them, injected into every session and subagent briefing as requirements, shown on claim, flagged on PRs that touch their areas, plus a built-in meta-rule to record any rule the human states. Requested by Alex 2026-12-18.",
             "serves": "Shared context: what the human told one agent must reach every agent that works on the plan, as a requirement",
             "acceptance": [
@@ -2372,6 +2371,10 @@
                 "at": "2026-12-18T10:31:36.319Z",
                 "agent": "thread-rules",
                 "text": "Proposed under T-50"
+              },
+              {
+                "at": "2026-12-18T10:32:56.269Z",
+                "text": "Proposal accepted"
               }
             ]
           }

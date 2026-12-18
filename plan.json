@@ -1,7 +1,7 @@
 {
   "$schema": "https://raw.githubusercontent.com/sirashton/mvplanner/main/plan.schema.json",
   "version": 2,
-  "revision": 260,
+  "revision": 261,
   "nextId": 109,
   "root": {
     "id": "T-1",
@@ -882,8 +882,19 @@
                 "at": "2026-12-18T23:53:42.166Z",
                 "agent": "claude-409c88d1-p406",
                 "text": "Released: hook uses the base id"
+              },
+              {
+                "at": "2026-12-18T23:53:44.331Z",
+                "agent": "claude-409c88d1",
+                "text": "Claimed on claude/project-thread-a24q50"
               }
-            ]
+            ],
+            "claimedBy": {
+              "agent": "claude-409c88d1",
+              "at": "2026-12-18T23:53:44.331Z",
+              "branch": "claude/project-thread-a24q50",
+              "session": "409c88d1-b6a2-5b5b-98d3-6a4376f9d2e6"
+            }
           }
         ]
       },

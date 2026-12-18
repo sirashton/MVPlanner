@@ -29,6 +29,18 @@
     },
     "root": {
       "$ref": "#/$defs/task"
+    },
+    "rules": {
+      "type": "array",
+      "description": "Standing rules the humans set: requirements every agent, subagent and reviewer follows",
+      "items": {
+        "$ref": "#/$defs/rule"
+      }
+    },
+    "nextRuleId": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Number used for the next rule id"
     }
   },
   "$defs": {
@@ -188,6 +200,89 @@
         }
       },
       "additionalProperties": false
+    },
+    "rule": {
+      "type": "object",
+      "required": [
+        "id",
+        "text",
+        "scope",
+        "why",
+        "words",
+        "by",
+        "at",
+        "status"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^R-\\d+$"
+        },
+        "text": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The requirement, as an instruction to agents"
+        },
+        "scope": {
+          "type": "string",
+          "description": "Who and what it binds: sessions, subagents, reviewers, kinds of work"
+        },
+        "why": {
+          "type": "string",
+          "description": "Why it is a general way of working rather than feedback on one piece of work"
+        },
+        "words": {
+          "type": "string",
+          "description": "The human's own words, quoted"
+        },
+        "by": {
+          "type": "string",
+          "description": "The human who set it"
+        },
+        "source": {
+          "type": "string"
+        },
+        "addedBy": {
+          "type": "string",
+          "description": "The agent that recorded it"
+        },
+        "at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "status": {
+          "enum": [
+            "Active",
+            "Retired"
+          ]
+        },
+        "paths": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Globs of files the rule governs"
+        },
+        "retired": {
+          "type": "object",
+          "required": [
+            "at",
+            "reason"
+          ],
+          "properties": {
+            "at": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "by": {
+              "type": "string"
+            },
+            "reason": {
+              "type": "string"
+            }
+          }
+        }
+      }
     }
   }
 }

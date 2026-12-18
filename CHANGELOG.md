@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Standing rules: ways of working the humans set are kept beside the plan (`rule_add`, `rule_list`, `rule_retire`, `mvplan rules`, `mvplan rule add|retire`), given to every session and subagent as requirements, passed on when a subagent starts, listed on claim, and listed by `check-pr` for the files a PR changes. Built-in rule R-0 has agents record any rule a human states, and keeps one-off feedback out.
+- A session that starts in a folder holding several repos is briefed for each one that has a plan.
+
 ## 0.2.0
 
 - The page reviews only proposals on the current level's path; the rest wait in a Later pile filterable by Must, Should and Could path. A proposal flagged with `raise_parent` is reviewed straight away.

@@ -3,9 +3,9 @@ import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
 import { z } from 'zod';
 import {
     MSCW, PlanError, STATUSES, addTask, applyEdits, checkMarkers, claimTask, criticalPath, deferTask, findMarkers, getTask, nextTasks,
-    crowdingHint, needHint, requireServes, parentsWithoutNeed, proposeTask, releaseTask, taskPath, updateTask,
+    addRule, retireRule, crowdingHint, needHint, requireServes, parentsWithoutNeed, proposeTask, releaseTask, taskPath, updateTask,
 } from './core/index.ts';
-import { renderNeedless, renderNext, renderTask, renderTree } from './format.ts';
+import { claimRulesNote, renderNeedless, renderNext, renderRule, renderRules, renderTask, renderTree } from './format.ts';
 import { scanRepo } from './scan.ts';
 import { currentSession } from './session.ts';
 import { currentBranch, repoTopLevel } from './storage/git.ts';
@@ -63,7 +63,7 @@ export function createServer(cwd: string, storePromise: Promise<PlanStore> = ope
         const offPath = !criticalPath(plan).has(id)
             ? '\n\nNote: this task is not on the critical path, so more important work is still open. Check plan_next unless a human asked for this one.'
             : '';
-        return `Claimed ${id}.${offPath}\n\n${renderTask(plan, result, taskPath(plan, id))}`;
+        return `Claimed ${id}.${offPath}\n\n${renderTask(plan, result, taskPath(plan, id))}${claimRulesNote(plan)}`;
     }));
 
     server.registerTool('task_release', {
@@ -200,6 +200,42 @@ export function createServer(cwd: string, storePromise: Promise<PlanStore> = ope
             ? problems.map(p => p.message).join('\n')
             : `No problems; ${markers.filter(m => m.id).length} linked marker(s) point at open tasks.`;
         return source !== undefined ? report : `${report}${renderNeedless(parentsWithoutNeed(plan))}`;
+    }));
+
+    server.registerTool('rule_list', {
+        description: 'List the standing rules: requirements the humans set for how every agent, subagent and reviewer works here. R-0 is built in.',
+        inputSchema: { all: z.boolean().optional().describe('Include retired rules') },
+    }, ({ all }) => guarded(async () => renderRules(await (await storePromise).read({ fresh: true }), { all })));
+
+    server.registerTool('rule_add', {
+        description: 'Record a standing rule the human just stated, straight away; no acceptance step, since their quoted words are the approval. '
+            + 'Only for ways of working, setup or tooling choices and general principles. Feedback on one piece of work ("make this background blue") is not a rule unless the human says it applies generally or it keeps recurring; if unsure, ask the human. '
+            + 'After recording, tell agents already running and check work in progress against it.',
+        inputSchema: {
+            agent: agentArg,
+            text: z.string().min(1).describe('The requirement, as an instruction to agents: "All design, UX and copy, and any review of them, is done on the Fable model, including subagents"'),
+            scope: z.string().min(1).describe('Who and what it binds: which sessions, subagents, reviewers and kinds of work'),
+            why: z.string().min(1).describe('Why this is a general way of working rather than feedback on one piece of work'),
+            words: z.string().min(1).describe('The human\'s own words, quoted exactly'),
+            by: z.string().min(1).describe('The human who set it'),
+            source: z.string().optional().describe('Where they said it, such as a link to the conversation'),
+            paths: z.array(z.string()).optional().describe('Globs of files the rule governs, so pull requests touching them are reminded of it'),
+        },
+    }, ({ agent, text, scope, why, words, by, source, paths }) => guarded(async () => {
+        const { result } = await (await storePromise).mutate(`${agent} records rule "${text.slice(0, 60)}"`, p => addRule(p, agent, { text, scope, why, words, by, source, paths }));
+        return `Recorded ${result.id}. Every new session and subagent is now briefed with it. Tell agents already running, and check work in progress against it.\n\n${renderRule(result, { full: true })}`;
+    }));
+
+    server.registerTool('rule_retire', {
+        description: 'Retire a standing rule, only when the human withdraws or replaces it. The record is kept.',
+        inputSchema: {
+            agent: agentArg,
+            id: z.string().regex(/^R-\d+$/).describe('Rule id, such as R-3'),
+            reason: z.string().min(1).describe('The human\'s words withdrawing it, or the rule that replaces it'),
+        },
+    }, ({ agent, id, reason }) => guarded(async () => {
+        const { result } = await (await storePromise).mutate(`${agent} retires rule ${id}`, p => retireRule(p, id, agent, reason));
+        return `Retired ${result.id}.`;
     }));
 
     return server;

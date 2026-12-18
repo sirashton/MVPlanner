@@ -60,6 +60,34 @@ export interface Task {
     subtasks?: Task[];
 }
 
+export const RULE_STATUSES = ['Active', 'Retired'] as const;
+export type RuleStatus = (typeof RULE_STATUSES)[number];
+
+// A standing rule a human set: a requirement on how every agent works, not a note. Specific feedback on one piece of
+// work is not a rule; a rule says why it is general.
+export interface Rule {
+    id: string;
+    // The requirement, as an instruction to agents.
+    text: string;
+    // Who and what it binds: sessions, subagents, reviewers, kinds of work.
+    scope: string;
+    // Why this is a way of working rather than feedback on one piece of work.
+    why: string;
+    // The human's own words, quoted.
+    words: string;
+    // The human who set it.
+    by: string;
+    // Where they said it, such as a link to the conversation.
+    source?: string;
+    // The agent that recorded it.
+    addedBy?: string;
+    at: string;
+    status: RuleStatus;
+    // Globs of files the rule governs, so a pull request touching them is reminded of it.
+    paths?: string[];
+    retired?: { at: string; by?: string; reason: string };
+}
+
 export interface Plan {
     $schema?: string;
     version: 2;
@@ -67,4 +95,6 @@ export interface Plan {
     revision: number;
     nextId: number;
     root: Task;
+    rules?: Rule[];
+    nextRuleId?: number;
 }

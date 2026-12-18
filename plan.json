@@ -1,7 +1,7 @@
 {
   "$schema": "https://raw.githubusercontent.com/sirashton/mvplanner/main/plan.schema.json",
   "version": 2,
-  "revision": 249,
+  "revision": 250,
   "nextId": 107,
   "root": {
     "id": "T-1",
@@ -2364,6 +2364,10 @@
               {
                 "text": "README and CLAUDE.md document rules",
                 "done": false
+              },
+              {
+                "text": "A session that starts in a folder holding several repos (as cloud project sessions do) is briefed, rules included, for each planned repo",
+                "done": false
               }
             ],
             "log": [
@@ -2380,6 +2384,11 @@
                 "at": "2026-12-18T10:32:58.265Z",
                 "agent": "thread-rules",
                 "text": "Claimed on claude/project-thread-h3nm3i"
+              },
+              {
+                "at": "2026-12-18T10:35:35.131Z",
+                "agent": "thread-rules",
+                "text": "added criterion \"A session that starts in a folder holding several repos (as cloud project sessions do) is briefed, rules included, for each planned repo\"; Added criterion: cloud sessions in this project start in /home/user, outside any repo, so they got no briefing at all; without this the rules never reach them (found while verifying)."
               }
             ],
             "claimedBy": {

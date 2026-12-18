@@ -1,4 +1,5 @@
 import { MSCW, STATUSES } from './types.ts';
+import { validateRules } from './rules.ts';
 import type { Mscw, Plan, Status, Task } from './types.ts';
 
 export class PlanError extends Error {}
@@ -81,6 +82,7 @@ export function validatePlan(value: unknown): string[] {
             errors.push(`${where}: subtasks must be an array.`);
         }
     }
+    errors.push(...validateRules(plan));
     return errors;
 }
 

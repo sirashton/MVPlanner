@@ -4,10 +4,10 @@ import path from 'node:path';
 import { parseArgs } from 'node:util';
 import {
     PlanError, checkMarkers, checkPullRequest, claimTask, decideProposal, deferTask, getTask, migrateV1, nextTasks, newPlan, parentsWithoutNeed, requireServes,
-    applyEdits, moveTask, parsePlan, proposeTask, releaseTask, removeTask, serializePlan, taskPath, updateTask, validatePlan, MSCW, STATUSES,
+    applyEdits, addRule, retireRule, rulesForFiles, moveTask, parsePlan, proposeTask, releaseTask, removeTask, serializePlan, taskPath, updateTask, validatePlan, MSCW, STATUSES,
 } from './core/index.ts';
 import type { Mscw, Plan, PullRequestInfo, Status } from './core/index.ts';
-import { renderNeedless, renderNext, renderTask, renderTree } from './format.ts';
+import { claimRulesNote, renderNeedless, renderNext, renderRule, renderRules, renderTask, renderTree } from './format.ts';
 import { scanRepo } from './scan.ts';
 import { openInBrowser, startServer } from './serve.ts';
 import { writeRepoSetup } from './setup.ts';
@@ -44,6 +44,13 @@ Changing
   mvplan move <id> <parent-id> [--position N]
   mvplan remove <id>                Delete a task and its subtasks (prefer --mscw Won't to keep a record)
   mvplan apply <file|->             Apply a JSON array of edits in one save (see plan_edit)
+
+Standing rules (requirements every agent follows; see README)
+  mvplan rules [--all] [--json]     The active rules, with R-0 built in
+  mvplan rule add <text> --scope S --why W --words W --by NAME [--source S] [--path GLOB]...
+                                    Record a rule a human stated: their words, who and what it binds,
+                                    and why it is general rather than feedback on one piece of work
+  mvplan rule retire <R-id> --reason R
 
 Setting up
   mvplan setup [--name NAME] [--from FILE]  Set this repo up in one step: push the files that switch the plugin on
@@ -117,6 +124,13 @@ export async function main(argv: string[], cwd = process.cwd()): Promise<number>
             position: { type: 'string' },
             'approved-by': { type: 'string' },
             port: { type: 'string' },
+            scope: { type: 'string' },
+            why: { type: 'string' },
+            words: { type: 'string' },
+            by: { type: 'string' },
+            source: { type: 'string' },
+            path: { type: 'string', multiple: true },
+            reason: { type: 'string' },
             'no-open': { type: 'boolean' },
             help: { type: 'boolean', short: 'h' },
         },
@@ -250,15 +264,27 @@ export async function main(argv: string[], cwd = process.cwd()): Promise<number>
                     files: await pullRequestFiles(cwd),
                 };
             }
-            const { ok, message } = checkPullRequest(await store.read({ fresh: true }), pr);
+            const prPlan = await store.read({ fresh: true });
+            const { ok, message } = checkPullRequest(prPlan, pr);
             out(message);
+            // Rules for the areas a PR touches are a reminder for the reviewer, not a failure.
+            const governed = rulesForFiles(prPlan, pr.files ?? []);
+            if (governed.length) {
+                out(`\nStanding rules for the files this PR changes. Check the PR follows them:\n${governed.map(({ rule, files }) =>
+                    `${renderRule(rule)}\n    Changed here: ${files.slice(0, 5).join(', ')}${files.length > 5 ? ` and ${files.length - 5} more` : ''}`).join('\n')}`);
+                if (process.env.GITHUB_ACTIONS) {
+                    for (const { rule } of governed) {
+                        out(`::notice title=Standing rule ${rule.id}::${rule.text.replace(/\n/g, ' ')}`);
+                    }
+                }
+            }
             return ok ? 0 : 1;
         }
         case 'claim': {
             const id = args[0] ?? fail('Usage: mvplan claim <id> --agent A');
             const branch = await currentBranch(cwd);
             const { plan, result } = await store.mutate(`${agent} claims ${id}`, p => claimTask(p, id, agent, branch, currentSession()));
-            out(`Claimed.\n\n${renderTask(plan, result, taskPath(plan, id))}`);
+            out(`Claimed.\n\n${renderTask(plan, result, taskPath(plan, id))}${claimRulesNote(plan)}`);
             return 0;
         }
         case 'release': {
@@ -334,6 +360,29 @@ export async function main(argv: string[], cwd = process.cwd()): Promise<number>
                 applyEdits(p, agent, edits, values['approved-by'] ?? agent));
             out(result.join('\n'));
             return 0;
+        }
+        case 'rules': {
+            const plan = await store.read({ fresh: true });
+            out(values.json ? JSON.stringify(values.all ? plan.rules ?? [] : (plan.rules ?? []).filter(r => r.status === 'Active'), null, 2) : renderRules(plan, { all: values.all }));
+            return 0;
+        }
+        case 'rule': {
+            const [action, first] = args;
+            if (action === 'add') {
+                const text = first ?? fail('Usage: mvplan rule add <text> --scope S --why W --words W --by NAME');
+                const { result } = await store.mutate(`${agent} records rule "${text.slice(0, 60)}"`, p => addRule(p, agent, {
+                    text, scope: values.scope ?? '', why: values.why ?? '', words: values.words ?? '', by: values.by ?? '', source: values.source, paths: values.path,
+                }));
+                out(`Recorded ${result.id}. Every new session and subagent is now briefed with it; tell agents already running.\n\n${renderRule(result, { full: true })}`);
+                return 0;
+            }
+            if (action === 'retire') {
+                const id = first ?? fail('Usage: mvplan rule retire <R-id> --reason R');
+                const { result } = await store.mutate(`${agent} retires rule ${id}`, p => retireRule(p, id, agent, values.reason ?? ''));
+                out(`Retired ${result.id}.`);
+                return 0;
+            }
+            fail('Usage: mvplan rule add <text> ... | mvplan rule retire <R-id> --reason R');
         }
         default:
             fail(`Unknown command "${command}". Run "mvplan help".`);

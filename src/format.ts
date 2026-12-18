@@ -1,7 +1,8 @@
 import { computeDoMore, criticalPath, nextTasks, overallLevel } from './core/domore.ts';
 import type { NextTask } from './core/domore.ts';
 import { isClaimStale } from './core/ops.ts';
-import type { Plan, Task } from './core/types.ts';
+import { META_RULE, activeRules } from './core/rules.ts';
+import type { Plan, Rule, Task } from './core/types.ts';
 
 const STATUS_MARK: Record<string, string> = { 'Not Started': ' ', 'In Progress': '~', Complete: 'x', Blocked: '!' };
 
@@ -154,11 +155,13 @@ export function briefing(plan: Plan, agent: string, where: string): string {
         '',
         'Rules:',
         `1. The live plan is held in ${where}. Any plan.json in this checkout or worktree may be stale: never read, edit or commit it.`,
-        '2. Read and change the plan only through the MVPlanner tools (plan_overview, plan_next, task_get, task_claim, task_release, task_update, task_propose, task_defer, plan_check; task_add and plan_edit only when a human has approved the change in this conversation).',
+        '2. Read and change the plan only through the MVPlanner tools (plan_overview, plan_next, task_get, task_claim, task_release, task_update, task_propose, task_defer, plan_check, rule_list, rule_add; task_add and plan_edit only when a human has approved the change in this conversation).',
         '3. Claim one task (task_claim) before editing code, and work only on that task. Build only what its acceptance criteria name.',
         '4. Anything else a person would notice (a shortcut, setting, button or mode) is new work, however small: propose it with task_propose, saying which part of the parent\'s need it serves and the priority you suggest (Must included), and build it only once a human accepts it. Calling something a Must? Say what would happen without it; if it would still work, just not as nicely, it is not a Must. Want to keep something minimal (p3g10: pi is 3, gravity is 10)? Use task_defer and leave MVP(<id>) or TODO(<id>) in the code.',
         '5. Before you open a PR, run the scope-reviewer agent on your change, and propose or take out every addition it says nothing explains. Before you finish, update your task with task_update: status, checked acceptance criteria, a short note, and what you built beyond the criteria (with proposal ids), or "nothing".',
         '6. If the tools cannot find the plan, stop and report it. Do not create a plan file.',
+        '',
+        rulesBriefing(plan),
         '',
     ];
     if (mine.length) {
@@ -171,4 +174,57 @@ export function briefing(plan: Plan, agent: string, where: string): string {
         lines.push(renderNext(next, 3));
     }
     return lines.join('\n');
+}
+
+export function renderRule(rule: Rule, options: { full?: boolean } = {}): string {
+    const lines = [`${rule.id}${rule.status === 'Retired' ? ' (retired)' : ''}: ${rule.text}`, `    Applies to: ${rule.scope}`];
+    if (rule.paths?.length) {
+        lines.push(`    Files: ${rule.paths.join(', ')}`);
+    }
+    if (options.full) {
+        if (rule.words) {
+            lines.push(`    ${rule.by}'s words: "${rule.words}"`);
+        }
+        lines.push(`    Why it is general: ${rule.why}`);
+        lines.push(`    Set by ${rule.by}${rule.addedBy ? `, recorded by ${rule.addedBy}` : ''} at ${rule.at}${rule.source ? `. Source: ${rule.source}` : ''}`);
+        if (rule.retired) {
+            lines.push(`    Retired at ${rule.retired.at}${rule.retired.by ? ` by ${rule.retired.by}` : ''}: ${rule.retired.reason}`);
+        }
+    }
+    return lines.join('\n');
+}
+
+export function renderRules(plan: Plan, options: { all?: boolean } = {}): string {
+    const rules = options.all ? (plan.rules ?? []) : activeRules(plan);
+    const list = [META_RULE, ...rules].map(rule => renderRule(rule, { full: true })).join('\n');
+    const retired = (plan.rules ?? []).length - activeRules(plan).length;
+    return `Standing rules for ${plan.root.name} (R-0 is built into MVPlanner):\n${list}${!options.all && retired ? `\n\n(${retired} retired rule(s) hidden; use --all to see them)` : ''}`;
+}
+
+// The rules section of a briefing: requirements, said as such, so agents don't treat them as background.
+export function rulesBriefing(plan: Plan): string {
+    const rules = [META_RULE, ...activeRules(plan)];
+    return [
+        'Standing rules. These are requirements set by the humans on this project, not background or suggestions. They bind you, every subagent you start and every reviewer you run, whatever your other notes say.',
+        '- Before you start a subagent or reviewer, put every rule that applies to its work in its prompt, and pick its model and tools to obey them.',
+        '- If you cannot follow a rule (wrong model, missing access), stop that part and tell the human; don\'t work around it quietly.',
+        ...rules.map(rule => `${rule.id}: ${rule.text} [Applies to: ${rule.scope}${rule.paths?.length ? `; files ${rule.paths.join(', ')}` : ''}]`),
+    ].join('\n');
+}
+
+// What an agent is reminded of when it starts a subagent.
+export function subagentReminder(plan: Plan): string | undefined {
+    const rules = activeRules(plan);
+    if (rules.length === 0) {
+        return undefined;
+    }
+    return `MVPlanner standing rules: the subagent you are starting is bound by these. Make sure its prompt carries the ones that apply to its work, and that its model and tools obey them (a rule about which model does some work covers subagents and reviewers too):\n${rules.map(rule => `${rule.id}: ${rule.text} [Applies to: ${rule.scope}]`).join('\n')}`;
+}
+
+export function claimRulesNote(plan: Plan): string {
+    const rules = activeRules(plan);
+    if (rules.length === 0) {
+        return '';
+    }
+    return `\n\nStanding rules that bind this work (requirements; pass the ones that apply to any subagent or reviewer):\n${rules.map(rule => `${rule.id}: ${rule.text} [Applies to: ${rule.scope}]`).join('\n')}`;
 }

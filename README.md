@@ -41,6 +41,25 @@ claude plugin marketplace add sirashton/MVPlanner && claude plugin install mvpla
 
 `mvplan` is on Claude's PATH while the plugin is enabled. Outside Claude Code, run `npm link` in a clone of this repo to get `mvplan` on your PATH.
 
+## Standing rules
+
+Humans set ways of working that every agent must follow: "all copy is written on the Fable model, subagents and reviewers included", "check CI after every push". Kept only in one session's notes, a rule like that reaches one agent as background and gets broken by the next. MVPlanner keeps them as standing rules beside the plan, on the same branch, so every session, subagent and project that reaches the plan gets them:
+
+- **Recorded the moment they are said.** `rule_add` (or `mvplan rule add`) takes the rule as an instruction, who and what it binds, why it is general, the human's own words and who set it. There is no acceptance step: the quoted words are the approval. Each rule gets an id (`R-3`), the agent that recorded it and a date. `rule_retire` keeps the record when a human withdraws one.
+- **Only real rules.** A rule is a way of working, a setup or tooling choice, or a general principle. Feedback on one piece of work ("make this background blue") stays with that work unless the human says it applies generally or it keeps coming back. A rule must say why it is general, and an agent that can't tell asks.
+- **Given as requirements.** Every session and subagent briefing lists the active rules as requirements, not background. Starting a subagent reminds the agent to put the rules that apply in its prompt and choose its model to obey them, and claiming a task lists them again.
+- **Built in for every project.** Rule R-0 ships with MVPlanner: when a human states a standing rule, record it straight away, tell running agents, and check work in progress against it. A message that sounds like a rule ("from now on…", "never…") reminds the agent of R-0.
+- **Checked on pull requests.** A rule can name the files it governs (`--path "design/**"`); `mvplan check-pr` lists the rules for the files a pull request changes, as a reminder rather than a failure.
+
+```
+mvplan rules                       # active rules, with R-0
+mvplan rule add "All design, UX and copy, and any review of them, is done on Fable" \
+  --scope "Every thread, subagent and reviewer doing design or copy" \
+  --why "How all design work is done, not feedback on one post" \
+  --words "copy and design only on Fable" --by Alex --path "design/**"
+mvplan rule retire R-3 --reason "Alex: Sonnet is fine for copy now"
+```
+
 ## Where the plan lives
 
 The live plan is `plan.json` on a dedicated `mvplanner/plan` branch of the repository's remote. Every tool call fetches it, applies its change and pushes, retrying if another agent got there first. That makes one plan visible to every worktree, every cloud session and every Claude Code project with access to the repo, even though agents in different projects can't message each other. The working tree is never touched, and the branch is never merged.
@@ -55,18 +74,19 @@ Rules agents are given at the start of every session and subagent:
 4. Propose new work with `task_propose`. Defer with `task_defer` and a marker.
 5. Record progress with `task_update` before finishing.
 6. If the tools can't find the plan, stop and report it.
+7. Follow every standing rule, put the ones that apply in each subagent's prompt, and record any new rule a human states.
 
 ## What the plugin contains
 
 | Part | What it does |
 | :- | :- |
-| MCP server | `plan_overview`, `plan_next`, `task_get`, `task_claim`, `task_release`, `task_update`, `task_propose`, `task_add`, `task_defer`, `plan_edit` (batch add, move, rename, remove and decide, for human-directed sessions), `plan_check` |
-| Hooks | **SessionStart** and **SubagentStart** brief the agent: its id, the rules, its task or the next ones. **PreToolUse** denies direct edits to `plan.json`, and blocks (or, in `warn` mode, warns about) edits with no claimed task. **PostToolUse** sends back markers that name no task. **Stop** and **SubagentStop** nudge once when files changed but no progress was recorded |
+| MCP server | `plan_overview`, `plan_next`, `task_get`, `task_claim`, `task_release`, `task_update`, `task_propose`, `task_add`, `task_defer`, `plan_edit` (batch add, move, rename, remove and decide, for human-directed sessions), `plan_check`, `rule_list`, `rule_add`, `rule_retire` |
+| Hooks | **SessionStart** and **SubagentStart** brief the agent: its id, the rules, the standing rules, its task or the next ones (a session started in a folder that holds several repos is briefed for each). **UserPromptSubmit** reminds the agent to record a message that sounds like a standing rule. **PreToolUse** on starting a subagent passes the standing rules on. **PreToolUse** denies direct edits to `plan.json`, and blocks (or, in `warn` mode, warns about) edits with no claimed task. **PostToolUse** sends back markers that name no task. **Stop** and **SubagentStop** nudge once when files changed but no progress was recorded |
 | Skills | `/mvplanner:setup` to set a repo up in one step, `/mvplanner:scope` to shape a product with you as you talk, `/mvplanner:plan` to break work down with you, `/mvplanner:next` to pick up and finish a task, `/mvplanner:defer` for markers |
 | Agents | `planner` maintains the plan; `scope-reviewer` checks a change against its task before a PR opens, and flags anything a person would notice that no criterion or accepted proposal explains |
 | Plan panel | A panel beside the chat for the human: progress by priority, the plan as a tree marking what's being worked on, proposals to accept or decline, next up, deferred work and recent activity. Opens by itself in repos with a plan; `/plan-panel` reopens it |
 | Web page | `mvplan serve` opens the plan in your browser: add tasks as fast as you can type, set priorities with one click or a key, rename, drag to move, accept proposals, and watch agents' changes arrive live. It runs on your machine and saves through the same tools the agents use |
-| `mvplan` CLI | The same operations from a terminal or CI, plus `init`, `accept`, `decline`, `move`, `remove` and `apply` (a batch of edits) for humans, `view` (the panel's data as JSON) and `serve` (the web page) |
+| `mvplan` CLI | The same operations from a terminal or CI, plus `rules` and `rule add|retire`, `init`, `accept`, `decline`, `move`, `remove` and `apply` (a batch of edits) for humans, `view` (the panel's data as JSON) and `serve` (the web page) |
 
 Settings (asked for when you enable the plugin, and in `/config`):
 

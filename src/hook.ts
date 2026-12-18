@@ -3,10 +3,12 @@ import os from 'node:os';
 import path from 'node:path';
 import { checkMarkers, findMarkers, walk } from './core/index.ts';
 import type { Plan } from './core/index.ts';
-import { briefing, claimedBy } from './format.ts';
+import { META_RULE, activeRules, soundsLikeRule } from './core/rules.ts';
+import { briefing, claimedBy, subagentReminder } from './format.ts';
+import { repoTopLevel } from './storage/git.ts';
 import { shouldScan } from './scan.ts';
 import { configFromEnv, openStore } from './storage/stores.ts';
-import type { PlanStore } from './storage/stores.ts';
+import type { PlanStore, StoreConfig } from './storage/stores.ts';
 
 // Claude Code hook handler: `hook.js <EventName>` with the hook input as JSON on stdin.
 // Hooks must never break a session, so anything unexpected ends in a silent exit 0.
@@ -20,6 +22,7 @@ export interface HookInput {
     stop_hook_active?: boolean;
     agent_id?: string;
     source?: string;
+    prompt?: string;
 }
 
 export type Strictness = 'off' | 'warn' | 'enforce';
@@ -31,6 +34,7 @@ export interface HookContext {
     stateDir: string;
     // This session's agent id, from agentId and the session's owner record.
     agent: string;
+    config?: StoreConfig;
 }
 
 type HookOutput = Record<string, unknown> | undefined;
@@ -119,12 +123,61 @@ async function readPlan(ctx: HookContext, fresh = false): Promise<Plan | undefin
     }
 }
 
+// Cloud sessions often start in a folder that holds the repositories rather than inside one, so look one level down.
+async function childRepos(cwd: string): Promise<string[]> {
+    const entries = await fs.readdir(cwd, { withFileTypes: true }).catch(() => []);
+    const repos: string[] = [];
+    for (const entry of entries) {
+        if (entry.isDirectory() && !entry.name.startsWith('.')) {
+            const dir = path.join(cwd, entry.name);
+            if (await fs.stat(path.join(dir, '.git')).then(() => true, () => false)) {
+                repos.push(dir);
+            }
+        }
+    }
+    return repos.sort();
+}
+
 async function sessionStart(ctx: HookContext): Promise<HookOutput> {
     const plan = await readPlan(ctx, true);
-    if (!plan) {
+    if (plan) {
+        return { hookSpecificOutput: { hookEventName: 'SessionStart', additionalContext: briefing(plan, ctx.agent, ctx.store.describe()) } };
+    }
+    const cwd = ctx.input.cwd ?? process.cwd();
+    if (await repoTopLevel(cwd)) {
         return undefined;
     }
-    return { hookSpecificOutput: { hookEventName: 'SessionStart', additionalContext: briefing(plan, ctx.agent, ctx.store.describe()) } };
+    const parts: string[] = [];
+    for (const repo of await childRepos(cwd)) {
+        try {
+            const store = await openStore(repo, ctx.config);
+            const repoPlan = await store.read({ fresh: true });
+            parts.push(`=== ${path.basename(repo)} (${repo}) ===\nRun MVPlanner tools and "mvplan" from inside this folder.\n${briefing(repoPlan, ctx.agent, `${store.describe()} of ${repo}`)}`);
+        } catch {
+            // No plan in this repo.
+        }
+    }
+    if (parts.length === 0) {
+        return undefined;
+    }
+    const header = `MVPlanner: this session started in ${cwd}, which holds ${parts.length} repositor${parts.length === 1 ? 'y' : 'ies'} planned in MVPlanner. Each has its own plan and standing rules; follow the rules of every repo you work in.`;
+    return { hookSpecificOutput: { hookEventName: 'SessionStart', additionalContext: `${header}\n\n${parts.join('\n\n')}` } };
+}
+
+async function userPromptSubmit(ctx: HookContext): Promise<HookOutput> {
+    const prompt = ctx.input.prompt ?? '';
+    if (!soundsLikeRule(prompt)) {
+        return undefined;
+    }
+    const plan = await readPlan(ctx);
+    const count = plan ? activeRules(plan).length : 0;
+    return {
+        hookSpecificOutput: {
+            hookEventName: 'UserPromptSubmit',
+            additionalContext: `MVPlanner: this message may set a standing rule. ${META_RULE.id}: ${META_RULE.text}`
+                + (plan ? ` (${count} rule(s) are active now; rule_list shows them.)` : ''),
+        },
+    };
 }
 
 async function subagentStart(ctx: HookContext): Promise<HookOutput> {
@@ -136,6 +189,11 @@ async function subagentStart(ctx: HookContext): Promise<HookOutput> {
 }
 
 async function preToolUse(ctx: HookContext): Promise<HookOutput> {
+    if (ctx.input.tool_name === 'Agent' || ctx.input.tool_name === 'Task') {
+        const plan = await readPlan(ctx);
+        const reminder = plan && subagentReminder(plan);
+        return reminder ? { hookSpecificOutput: { hookEventName: 'PreToolUse', additionalContext: reminder } } : undefined;
+    }
     const file = editedFile(ctx.input);
     const plan = await readPlan(ctx);
     if (!plan || !file) {
@@ -217,6 +275,7 @@ async function stop(ctx: HookContext): Promise<HookOutput> {
 const HANDLERS: Record<string, (ctx: HookContext) => Promise<HookOutput>> = {
     SessionStart: sessionStart,
     SubagentStart: subagentStart,
+    UserPromptSubmit: userPromptSubmit,
     PreToolUse: preToolUse,
     PostToolUse: postToolUse,
     Stop: stop,
@@ -234,7 +293,8 @@ export async function runHook(event: string, input: HookInput, env: NodeJS.Proce
     const stateDir = path.join(env.CLAUDE_PLUGIN_DATA ?? path.join(os.tmpdir(), 'mvplanner'), 'sessions');
     const pid = Number(env.CLAUDE_PID) || undefined;
     const agent = await resolveAgentId(input, stateDir, pid).catch(() => agentId(input));
-    return handler({ input, strictness, store: await openStore(cwd, configFromEnv(env)), stateDir, agent });
+    const config = configFromEnv(env);
+    return handler({ input, strictness, store: await openStore(cwd, config), stateDir, agent, config });
 }
 
 async function readStdin(): Promise<string> {

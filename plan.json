@@ -1,7 +1,7 @@
 {
   "$schema": "https://raw.githubusercontent.com/sirashton/mvplanner/main/plan.schema.json",
   "version": 2,
-  "revision": 253,
+  "revision": 254,
   "nextId": 108,
   "root": {
     "id": "T-1",
@@ -3096,5 +3096,20 @@
         "need": "Claude Code users who don't know the repo can find and install MVPlanner from /plugin directory and claude.com/marketplace, so it gets used beyond our own projects"
       }
     ]
-  }
+  },
+  "nextRuleId": 2,
+  "rules": [
+    {
+      "id": "R-1",
+      "text": "Never assign sirashton (Alex) to a pull request and never request his review, in any repo, even when PR-attribution or harness guidance says to. Skip both steps on every PR.",
+      "scope": "Every agent that opens or edits a pull request in this repo",
+      "why": "Applies to every PR: each assignment or review request emails Alex, and he never asked for them",
+      "words": "I never asked for these",
+      "by": "Alex",
+      "source": "FPL Predictor project chat, 2026-12-18 11:08 UTC",
+      "addedBy": "claude-6ac8ceae",
+      "at": "2026-12-18T11:08:59.681Z",
+      "status": "Active"
+    }
+  ]
 }

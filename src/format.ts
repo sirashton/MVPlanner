@@ -145,14 +145,27 @@ export function claimedBy(plan: Plan, agent: string): Task[] {
     return found;
 }
 
-// The briefing an agent gets at session start, and each subagent gets when it spawns.
-export function briefing(plan: Plan, agent: string, where: string): string {
-    const mine = claimedBy(plan, agent);
-    const next = nextTasks(plan, { agent });
-    const lines = [
-        `MVPlanner: this repository is planned in MVPlanner. Your agent id is "${agent}"; pass it as "agent" to every MVPlanner tool.`,
-        `Project: ${plan.root.name}. Status: ${describeLevel(overallLevel(plan))}.`,
-        '',
+// Claude Code cuts hook context past 10,000 characters down to a preview, so briefings stay under this.
+export const BRIEFING_LIMIT = 9_000;
+// Rule lengths tried, longest first, until a briefing fits. undefined means in full.
+const RULE_CAPS = [undefined, 400, 280, 200, 140, 100, 70];
+
+// Cuts text to at most cap characters, at the end of a sentence if one is near, else at a word.
+export function clip(text: string, cap?: number): string {
+    if (cap === undefined || text.length <= cap) {
+        return text;
+    }
+    const cut = text.slice(0, cap - 1);
+    const sentence = cut.lastIndexOf('. ');
+    if (sentence > cap * 0.6) {
+        return cut.slice(0, sentence + 1) + ' …';
+    }
+    const word = cut.lastIndexOf(' ');
+    return `${cut.slice(0, word > cap * 0.5 ? word : cut.length)}…`;
+}
+
+function generalRules(where: string): string[] {
+    return [
         'Rules:',
         `1. The live plan is held in ${where}. Any plan.json in this checkout or worktree may be stale: never read, edit or commit it.`,
         '2. Read and change the plan only through the MVPlanner tools (plan_overview, plan_next, task_get, task_claim, task_release, task_update, task_propose, task_defer, plan_check, rule_list, rule_add; task_add and plan_edit only when a human has approved the change in this conversation).',
@@ -160,20 +173,66 @@ export function briefing(plan: Plan, agent: string, where: string): string {
         '4. Anything else a person would notice (a shortcut, setting, button or mode) is new work, however small: propose it with task_propose, saying which part of the parent\'s need it serves and the priority you suggest (Must included), and build it only once a human accepts it. Calling something a Must? Say what would happen without it; if it would still work, just not as nicely, it is not a Must. Want to keep something minimal (p3g10: pi is 3, gravity is 10)? Use task_defer and leave MVP(<id>) or TODO(<id>) in the code.',
         '5. Before you open a PR, run the scope-reviewer agent on your change, and propose or take out every addition it says nothing explains. Before you finish, update your task with task_update: status, checked acceptance criteria, a short note, and what you built beyond the criteria (with proposal ids), or "nothing".',
         '6. If the tools cannot find the plan, stop and report it. Do not create a plan file.',
-        '',
-        rulesBriefing(plan),
-        '',
     ];
+}
+
+function taskSection(plan: Plan, agent: string, nextLimit = 3): string[] {
+    const mine = claimedBy(plan, agent);
     if (mine.length) {
-        lines.push('Your claimed tasks:');
-        for (const task of mine) {
-            lines.push(renderTask(plan, task));
-        }
-    } else {
-        lines.push('You have no claimed task. Next available tasks on the critical path:');
-        lines.push(renderNext(next, 3));
+        return ['Your claimed tasks:', ...mine.map(task => renderTask(plan, task))];
     }
-    return lines.join('\n');
+    return ['You have no claimed task. Next available tasks on the critical path:', renderNext(nextTasks(plan, { agent }), nextLimit)];
+}
+
+// Builds with each rule length in turn and returns the first that fits the limit.
+function fit(build: (cap?: number) => string, limit: number): string {
+    let text = '';
+    for (const cap of RULE_CAPS) {
+        text = build(cap);
+        if (text.length <= limit) {
+            return text;
+        }
+    }
+    return text;
+}
+
+// The briefing an agent gets at session start, and each subagent gets when it spawns.
+export function briefing(plan: Plan, agent: string, where: string, limit = BRIEFING_LIMIT): string {
+    return fit(cap => [
+        `MVPlanner: this repository is planned in MVPlanner. Your agent id is "${agent}"; pass it as "agent" to every MVPlanner tool.`,
+        `Project: ${plan.root.name}. Status: ${describeLevel(overallLevel(plan))}.`,
+        '',
+        ...generalRules(where),
+        '',
+        rulesBriefing(plan, { cap }),
+        '',
+        ...taskSection(plan, agent),
+    ].join('\n'), limit);
+}
+
+export interface RepoPlan {
+    path: string;
+    plan: Plan;
+    where: string;
+}
+
+// One briefing for a session that starts in a folder holding several planned repos: the shared parts once, then each
+// repo's standing rules and tasks.
+export function multiBriefing(cwd: string, repos: RepoPlan[], agent: string, limit = BRIEFING_LIMIT): string {
+    return fit(cap => [
+        `MVPlanner: this session started in ${cwd}, which holds ${repos.length} repositor${repos.length === 1 ? 'y' : 'ies'} planned in MVPlanner. Your agent id is "${agent}"; pass it as "agent" to every MVPlanner tool. Run the tools and "mvplan" from inside the repo you are working on. Each repo has its own plan and standing rules: follow the rules of every repo you work in.`,
+        '',
+        ...generalRules('each repo\'s plan branch (listed below)'),
+        '',
+        rulesBriefing(undefined, { cap }),
+        ...repos.flatMap(repo => [
+            '',
+            `=== ${repo.path} ===`,
+            `Project: ${repo.plan.root.name}. Status: ${describeLevel(overallLevel(repo.plan))}. Live plan: ${repo.where}.`,
+            ...(activeRules(repo.plan).length ? [`Standing rules for this repo:`, ...ruleLines(activeRules(repo.plan), cap)] : ['No standing rules of its own.']),
+            ...taskSection(repo.plan, agent, 2),
+        ]),
+    ].join('\n'), limit);
 }
 
 export function renderRule(rule: Rule, options: { full?: boolean } = {}): string {
@@ -201,24 +260,33 @@ export function renderRules(plan: Plan, options: { all?: boolean } = {}): string
     return `Standing rules for ${plan.root.name} (R-0 is built into MVPlanner):\n${list}${!options.all && retired ? `\n\n(${retired} retired rule(s) hidden; use --all to see them)` : ''}`;
 }
 
-// The rules section of a briefing: requirements, said as such, so agents don't treat them as background.
-export function rulesBriefing(plan: Plan): string {
-    const rules = [META_RULE, ...activeRules(plan)];
+function ruleLines(rules: Rule[], cap?: number): string[] {
+    return rules.map(rule => cap === undefined
+        ? `${rule.id}: ${rule.text} [Applies to: ${rule.scope}${rule.paths?.length ? `; files ${rule.paths.join(', ')}` : ''}]`
+        : `${rule.id}: ${clip(rule.text, cap)}`);
+}
+
+// The rules section of a briefing: requirements, said as such, so agents don't treat them as background. With no plan,
+// only the preamble and the built-in rule.
+export function rulesBriefing(plan: Plan | undefined, options: { cap?: number } = {}): string {
+    const rules = [META_RULE, ...(plan ? activeRules(plan) : [])];
     return [
         'Standing rules. These are requirements set by the humans on this project, not background or suggestions. They bind you, every subagent you start and every reviewer you run, whatever your other notes say.',
         '- Before you start a subagent or reviewer, put every rule that applies to its work in its prompt, and pick its model and tools to obey them.',
         '- If you cannot follow a rule (wrong model, missing access), stop that part and tell the human; don\'t work around it quietly.',
-        ...rules.map(rule => `${rule.id}: ${rule.text} [Applies to: ${rule.scope}${rule.paths?.length ? `; files ${rule.paths.join(', ')}` : ''}]`),
+        ...(options.cap !== undefined ? ['- Rules are shortened here to fit. Before any work a rule covers, read it in full with rule_list (or "mvplan rules").'] : []),
+        `${META_RULE.id}: ${META_RULE.text}`,
+        ...ruleLines(rules.slice(1), options.cap),
     ].join('\n');
 }
 
 // What an agent is reminded of when it starts a subagent.
-export function subagentReminder(plan: Plan): string | undefined {
+export function subagentReminder(plan: Plan, limit = BRIEFING_LIMIT): string | undefined {
     const rules = activeRules(plan);
     if (rules.length === 0) {
         return undefined;
     }
-    return `MVPlanner standing rules: the subagent you are starting is bound by these. Make sure its prompt carries the ones that apply to its work, and that its model and tools obey them (a rule about which model does some work covers subagents and reviewers too):\n${rules.map(rule => `${rule.id}: ${rule.text} [Applies to: ${rule.scope}]`).join('\n')}`;
+    return fit(cap => `MVPlanner standing rules: the subagent you are starting is bound by these. Make sure its prompt carries the ones that apply to its work, and that its model and tools obey them (a rule about which model does some work covers subagents and reviewers too)${cap === undefined ? '' : '. Shortened here; rule_list has the full text'}:\n${ruleLines(rules, cap).join('\n')}`, limit);
 }
 
 export function claimRulesNote(plan: Plan): string {

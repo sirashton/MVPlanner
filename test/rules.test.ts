@@ -123,7 +123,7 @@ test('a session that starts in a folder holding repos is briefed for each planne
     await fs.mkdir(path.join(child, '.git'), { recursive: true });
     await fs.copyFile(path.join(dir, 'plan.json'), path.join(child, 'plan.json'));
     const output = await runHook('SessionStart', { session_id: 'parent1234', cwd: parent }, env) as Context;
-    assert.match(output.hookSpecificOutput.additionalContext, /=== app/);
+    assert.match(output.hookSpecificOutput.additionalContext, /\/app ===/);
     assert.match(output.hookSpecificOutput.additionalContext, /R-1: All design/);
     assert.match(output.hookSpecificOutput.additionalContext, new RegExp(agentId({ session_id: 'parent1234' })));
 });
@@ -149,4 +149,27 @@ test('the CLI records, lists and retires rules', async () => {
         console.log = log;
         process.env = old;
     }
+});
+
+test('briefings stay under the hook context limit however many rules there are', async () => {
+    const { multiBriefing, BRIEFING_LIMIT, subagentReminder, clip } = await import('../src/format.ts');
+    const plan = newPlan('Many');
+    for (let i = 0; i < 60; i++) {
+        addRule(plan, 'a', { ...fable, text: `Rule ${i}. ${'Every word a fan reads is written on Fable, including subagents. '.repeat(8)}` });
+    }
+    const one = briefing(plan, 'a', 'here');
+    assert.ok(one.length <= BRIEFING_LIMIT, `single briefing is ${one.length}`);
+    assert.match(one, /R-60: Rule 59\./);
+    assert.match(one, /read it in full with rule_list/);
+    const many = multiBriefing('/w', [{ path: '/w/a', plan, where: 'x' }, { path: '/w/b', plan: newPlan('Plain'), where: 'y' }], 'a');
+    assert.ok(many.length <= BRIEFING_LIMIT, `multi briefing is ${many.length}`);
+    assert.equal(many.match(/^R-0:/gm)?.length, 1);
+    assert.match(many, /=== \/w\/b ===/);
+    assert.ok(subagentReminder(plan)!.length <= BRIEFING_LIMIT);
+    // A short rule set is given in full.
+    const small = newPlan('Few');
+    addRule(small, 'a', fable);
+    assert.match(briefing(small, 'a', 'here'), /Applies to: Every thread, subagent and reviewer/);
+    assert.equal(clip('One. Two three four five six.', 12), 'One. Two…');
+    assert.equal(clip('A whole first sentence here. And more words after it.', 40), 'A whole first sentence here. …');
 });

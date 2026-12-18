@@ -4,7 +4,8 @@ import path from 'node:path';
 import { checkMarkers, findMarkers, walk } from './core/index.ts';
 import type { Plan } from './core/index.ts';
 import { META_RULE, activeRules, soundsLikeRule } from './core/rules.ts';
-import { briefing, claimedBy, subagentReminder } from './format.ts';
+import { briefing, claimedBy, multiBriefing, subagentReminder } from './format.ts';
+import type { RepoPlan } from './format.ts';
 import { repoTopLevel } from './storage/git.ts';
 import { shouldScan } from './scan.ts';
 import { configFromEnv, openStore } from './storage/stores.ts';
@@ -147,21 +148,19 @@ async function sessionStart(ctx: HookContext): Promise<HookOutput> {
     if (await repoTopLevel(cwd)) {
         return undefined;
     }
-    const parts: string[] = [];
+    const repos: RepoPlan[] = [];
     for (const repo of await childRepos(cwd)) {
         try {
             const store = await openStore(repo, ctx.config);
-            const repoPlan = await store.read({ fresh: true });
-            parts.push(`=== ${path.basename(repo)} (${repo}) ===\nRun MVPlanner tools and "mvplan" from inside this folder.\n${briefing(repoPlan, ctx.agent, `${store.describe()} of ${repo}`)}`);
+            repos.push({ path: repo, plan: await store.read({ fresh: true }), where: store.describe() });
         } catch {
             // No plan in this repo.
         }
     }
-    if (parts.length === 0) {
+    if (repos.length === 0) {
         return undefined;
     }
-    const header = `MVPlanner: this session started in ${cwd}, which holds ${parts.length} repositor${parts.length === 1 ? 'y' : 'ies'} planned in MVPlanner. Each has its own plan and standing rules; follow the rules of every repo you work in.`;
-    return { hookSpecificOutput: { hookEventName: 'SessionStart', additionalContext: `${header}\n\n${parts.join('\n\n')}` } };
+    return { hookSpecificOutput: { hookEventName: 'SessionStart', additionalContext: multiBriefing(cwd, repos, ctx.agent) } };
 }
 
 async function userPromptSubmit(ctx: HookContext): Promise<HookOutput> {

@@ -1,8 +1,8 @@
 {
   "$schema": "https://raw.githubusercontent.com/sirashton/mvplanner/main/plan.schema.json",
   "version": 2,
-  "revision": 254,
-  "nextId": 108,
+  "revision": 255,
+  "nextId": 109,
   "root": {
     "id": "T-1",
     "name": "MVPlanner",
@@ -828,6 +828,36 @@
               {
                 "at": "2026-12-18T10:43:07.349Z",
                 "agent": "thread-rules",
+                "text": "Proposed under T-14"
+              }
+            ]
+          },
+          {
+            "id": "T-108",
+            "name": "A message that says fixed or done must say what was checked",
+            "status": "Not Started",
+            "mscw": "Should",
+            "proposed": true,
+            "description": "Rules that are only words were broken by the session that wrote them (project chat, 18 Dec). Gate the message itself, and make the built-in rule say rules bind their author.",
+            "serves": "Alex can trust 'fixed' and 'done' from any agent: the claim reaches him only with what was checked on the real thing, or plainly marked not checked. Today a rule saying this was written and broken within the hour, so it needs a gate, not more words",
+            "acceptance": [
+              {
+                "text": "PreToolUse on tools that message a person (names matching post_message by default; the pattern can be set) refuses a message that claims an outcome (fixed, done, sorted, working, live, stopped, checked, verified and the like) unless it has a 'Checked:' line saying what was looked at, or says 'Not checked'; warn mode warns instead",
+                "done": false
+              },
+              {
+                "text": "Built-in rule R-0 says a rule binds the agent that writes or relays it first, and that agent checks its own last messages against it",
+                "done": false
+              },
+              {
+                "text": "Tests for the gate and README updated",
+                "done": false
+              }
+            ],
+            "log": [
+              {
+                "at": "2026-12-18T11:24:38.213Z",
+                "agent": "claude-409c88d1",
                 "text": "Proposed under T-14"
               }
             ]

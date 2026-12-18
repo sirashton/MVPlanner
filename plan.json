@@ -1,8 +1,8 @@
 {
   "$schema": "https://raw.githubusercontent.com/sirashton/mvplanner/main/plan.schema.json",
   "version": 2,
-  "revision": 252,
-  "nextId": 107,
+  "revision": 253,
+  "nextId": 108,
   "root": {
     "id": "T-1",
     "name": "MVPlanner",
@@ -809,6 +809,27 @@
             ],
             "links": [
               "https://github.com/sirashton/MVPlanner/pull/32"
+            ]
+          },
+          {
+            "id": "T-107",
+            "name": "MCP tools work in sessions that start in a folder holding several repos",
+            "status": "Not Started",
+            "mscw": "Should",
+            "proposed": true,
+            "serves": "The plugin works in cloud project sessions, which start above the repos: today the briefing does, but plan_*, task_* and rule_* tools fail there and agents must fall back to the CLI",
+            "acceptance": [
+              {
+                "text": "Tools take an optional repo argument, or pick the single planned child repo",
+                "done": false
+              }
+            ],
+            "log": [
+              {
+                "at": "2026-12-18T10:43:07.349Z",
+                "agent": "thread-rules",
+                "text": "Proposed under T-14"
+              }
             ]
           }
         ]

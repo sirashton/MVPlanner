@@ -1,8 +1,8 @@
 {
   "$schema": "https://raw.githubusercontent.com/sirashton/mvplanner/main/plan.schema.json",
   "version": 2,
-  "revision": 246,
-  "nextId": 106,
+  "revision": 247,
+  "nextId": 107,
   "root": {
     "id": "T-1",
     "name": "MVPlanner",
@@ -2327,6 +2327,52 @@
             ],
             "links": [
               "https://github.com/sirashton/MVPlanner/pull/18"
+            ]
+          },
+          {
+            "id": "T-106",
+            "name": "Standing rules the human sets bind every agent",
+            "status": "Not Started",
+            "mscw": "Must",
+            "proposed": true,
+            "description": "Rules stored on the plan branch, recorded the moment the human states them, injected into every session and subagent briefing as requirements, shown on claim, flagged on PRs that touch their areas, plus a built-in meta-rule to record any rule the human states. Requested by Alex 2026-12-18.",
+            "serves": "Shared context: what the human told one agent must reach every agent that works on the plan, as a requirement",
+            "acceptance": [
+              {
+                "text": "Rules are kept on the plan branch with text, scope, the human's words, who added it, date and status",
+                "done": false
+              },
+              {
+                "text": "CLI and MCP tools add, list and retire rules; recording one the human stated needs no separate acceptance step",
+                "done": false
+              },
+              {
+                "text": "Session and subagent briefings list every active rule as a requirement, plus the built-in meta-rule",
+                "done": false
+              },
+              {
+                "text": "Spawning a subagent reminds the agent to pass on the rules; claiming a task shows its rules",
+                "done": false
+              },
+              {
+                "text": "A user message that sounds like a standing rule prompts the agent to record it",
+                "done": false
+              },
+              {
+                "text": "check-pr lists rules whose paths the PR touches",
+                "done": false
+              },
+              {
+                "text": "README and CLAUDE.md document rules",
+                "done": false
+              }
+            ],
+            "log": [
+              {
+                "at": "2026-12-18T10:31:36.319Z",
+                "agent": "thread-rules",
+                "text": "Proposed under T-50"
+              }
             ]
           }
         ]

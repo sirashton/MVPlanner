@@ -1,7 +1,7 @@
 {
   "$schema": "https://raw.githubusercontent.com/sirashton/mvplanner/main/plan.schema.json",
   "version": 2,
-  "revision": 258,
+  "revision": 259,
   "nextId": 109,
   "root": {
     "id": "T-1",
@@ -872,8 +872,19 @@
                 "at": "2026-12-18T23:53:09.409Z",
                 "agent": "claude-409c88d1",
                 "text": "Released: same session, id changed on resume"
+              },
+              {
+                "at": "2026-12-18T23:53:11.462Z",
+                "agent": "claude-409c88d1-p406",
+                "text": "Claimed on claude/project-thread-a24q50"
               }
-            ]
+            ],
+            "claimedBy": {
+              "agent": "claude-409c88d1-p406",
+              "at": "2026-12-18T23:53:11.461Z",
+              "branch": "claude/project-thread-a24q50",
+              "session": "409c88d1-b6a2-5b5b-98d3-6a4376f9d2e6"
+            }
           }
         ]
       },

@@ -1,7 +1,7 @@
 {
   "$schema": "https://raw.githubusercontent.com/sirashton/mvplanner/main/plan.schema.json",
   "version": 2,
-  "revision": 262,
+  "revision": 263,
   "nextId": 109,
   "root": {
     "id": "T-1",
@@ -836,7 +836,7 @@
             "id": "T-108",
             "name": "A message that says fixed or done must say what was checked",
             "status": "Complete",
-            "mscw": "Should",
+            "mscw": "Won't",
             "description": "Rules that are only words were broken by the session that wrote them (project chat, 18 Dec). Gate the message itself, and make the built-in rule say rules bind their author.",
             "serves": "Alex can trust 'fixed' and 'done' from any agent: the claim reaches him only with what was checked on the real thing, or plainly marked not checked. Today a rule saying this was written and broken within the hour, so it needs a gate, not more words",
             "acceptance": [
@@ -892,10 +892,16 @@
                 "at": "2026-12-18T23:58:19.818Z",
                 "agent": "claude-409c88d1",
                 "text": "status In Progress -> Complete; checked \"PreToolUse on tools that message a person (names matching post_message by default; the pattern can be set) refuses a message that claims an outcome (fixed, done, sorted, working, live, stopped, checked, verified and the like) unless it has a 'Checked:' line saying what was looked at, or says 'Not checked'; warn mode warns instead\"; checked \"Built-in rule R-0 says a rule binds the agent that writes or relays it first, and that agent checks its own last messages against it\"; checked \"Tests for the gate and README updated\"; linked https://github.com/sirashton/MVPlanner/pull/36; PR 36 merged by sirashton (GitHub API). Gate built and tested (61 tests). Not yet proven in a live session: needs a fresh thread with the updated plugin to try a real post_message. Beyond criteria: nothing."
+              },
+              {
+                "at": "2026-12-28T18:42:36.612Z",
+                "agent": "claude-409c88d1",
+                "text": "priority Should -> Won't; linked https://github.com/sirashton/MVPlanner/pull/37; Removed 28 Dec 2026 in PR 37 (revert of #36): Alex chose to drop the rules that only check other checks"
               }
             ],
             "links": [
-              "https://github.com/sirashton/MVPlanner/pull/36"
+              "https://github.com/sirashton/MVPlanner/pull/36",
+              "https://github.com/sirashton/MVPlanner/pull/37"
             ]
           }
         ]
